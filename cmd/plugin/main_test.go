@@ -6,70 +6,77 @@ package main
 
 import (
 	"bytes"
-	"strings"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
 
+// TestRun unit-tests the settings translation without starting a process.
 func TestRun(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
 		name       string
 		env        map[string]string
-		wantCode   int
 		wantStdout string
 		wantStderr string
+		wantFile   string
+		wantErr    string
 	}{
 		{
-			name: "success",
-			env: map[string]string{
-				"SEMREL_VERSION": "1.2.3",
-			},
-			wantCode:   0,
-			wantStdout: "example plugin invoked for version 1.2.3 (dry-run: false)\n",
-			wantStderr: "plugin_schema_version=1\n",
+			name:       "update",
+			env:        map[string]string{"SEMREL_VERSION": "1.2.3"},
+			wantStdout: "updated {file}: \"1.0.0\" -> \"1.2.3\"\n",
+			wantFile:   "1.2.3\n",
 		},
 		{
-			name: "dry run",
-			env: map[string]string{
-				"SEMREL_VERSION": "1.2.3",
-				"SEMREL_DRY_RUN": "true",
-			},
-			wantCode:   0,
-			wantStdout: "example plugin invoked for version 1.2.3 (dry-run: true)\n",
-			wantStderr: "plugin_schema_version=1\n[dry-run] plugin-template: would run for version 1.2.3\n",
+			name:       "dry run",
+			env:        map[string]string{"SEMREL_VERSION": "1.2.3", "SEMREL_DRY_RUN": "true"},
+			wantStdout: "[dry-run] would update {file}: \"1.0.0\" -> \"1.2.3\"\n",
+			wantStderr: "[dry-run] plugin-template: no files are written\n",
+			wantFile:   "1.0.0\n",
 		},
 		{
-			name:       "missing version",
-			env:        map[string]string{},
-			wantCode:   1,
-			wantStdout: "",
-			wantStderr: "plugin_schema_version=1\nplugin-template: SEMREL_VERSION is required\n",
+			name:       "unchanged",
+			env:        map[string]string{"SEMREL_VERSION": "v1.0.0"},
+			wantStdout: "{file} already contains version 1.0.0\n",
+			wantFile:   "1.0.0\n",
+		},
+		{
+			name:     "missing version",
+			env:      map[string]string{},
+			wantErr:  "a release version is required",
+			wantFile: "1.0.0\n",
 		},
 	}
 
 	for _, tt := range tests {
-		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			var stdout bytes.Buffer
-			var stderr bytes.Buffer
+			file := filepath.Join(t.TempDir(), "VERSION")
+			require.NoError(t, os.WriteFile(file, []byte("1.0.0\n"), 0o644))
+			tt.env["SEMREL_PLUGIN_FILE"] = file
 
-			code := run(&stdout, &stderr, envMap(tt.env))
-
-			require.Equal(t, tt.wantCode, code)
-			require.Equal(t, tt.wantStdout, stdout.String())
+			var stdout, stderr bytes.Buffer
+			_, err := run(&stdout, &stderr, func(key string) string { return tt.env[key] })
+			if tt.wantErr != "" {
+				require.EqualError(t, err, tt.wantErr)
+			} else {
+				require.NoError(t, err)
+			}
+			require.Equal(t, replaceFile(tt.wantStdout, file), stdout.String())
 			require.Equal(t, tt.wantStderr, stderr.String())
-			require.True(t, strings.HasPrefix(stderr.String(), "plugin_schema_version=1\n"))
+
+			content, err := os.ReadFile(file)
+			require.NoError(t, err)
+			require.Equal(t, tt.wantFile, string(content))
 		})
 	}
 }
 
-func envMap(values map[string]string) func(string) string {
-	return func(key string) string {
-		return values[key]
-	}
+func replaceFile(s, file string) string {
+	return string(bytes.ReplaceAll([]byte(s), []byte("{file}"), []byte(file)))
 }
