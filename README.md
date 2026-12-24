@@ -21,8 +21,7 @@ summary, unit tests of the logic and end-to-end tests of the built binary.
 semrel talks to plugins **only via gRPC**
 ([ADR-001](https://github.com/SemRels/semrel/blob/main/docs/adr/ADR-001-grpc-plugin-transport.md),
 [hashicorp/go-plugin](https://github.com/hashicorp/go-plugin)). Plugins built
-from this template require a semrel core with gRPC plugin support
-([SemRels/semrel#432](https://github.com/SemRels/semrel/pull/432)).
+from this template require semrel 0.33.0 or later.
 
 1. semrel starts the plugin binary with the magic cookie
    `SEMREL_PLUGIN=semrel-v1` in its environment.
