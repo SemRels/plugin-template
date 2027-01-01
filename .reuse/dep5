@@ -21,6 +21,7 @@ Files: Taskfile.yml
  go.sum
  .golangci.yml
  .semrel.yaml
+ .semrel.lock
  *.template
  .gitignore
  .gitignore.template

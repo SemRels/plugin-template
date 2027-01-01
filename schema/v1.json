@@ -2,24 +2,27 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://registry.semrel.io/schemas/plugins/plugin-template/v1.json",
   "title": "plugin-template plugin configuration",
-  "description": "Schema v1 for the plugin-template semrel plugin. Configure via SEMREL_* environment variables.",
+  "description": "Schema v1 for the plugin-template semrel plugin. Configure via `args:` in .semrel.yaml or SEMREL_PLUGIN_* environment variables.",
   "type": "object",
   "x-semrel-dry-run": true,
   "properties": {
+    "SEMREL_PLUGIN_FILE": {
+      "type": "string",
+      "default": "VERSION",
+      "description": "Path of the file the release version is written to (`file` in args)."
+    },
     "SEMREL_VERSION": {
       "type": "string",
-      "description": "Release version for the current semrel execution."
+      "description": "Release version from the release context."
     },
     "SEMREL_DRY_RUN": {
       "type": "string",
       "enum": [
         "true",
-        "false",
-        "1",
-        "0"
+        "false"
       ],
       "default": "false",
-      "description": "When true, print dry-run logs on stderr and preview output on stdout without side effects."
+      "description": "Dry-run flag from the release context. When true, the plugin previews the change and writes no files."
     }
   },
   "additionalProperties": true
